@@ -133,11 +133,13 @@ Tarih: 2026-01-01 12:00
 
 ## Guvenlik Basliklari
 [i] HTTP durum kodu: 200
-[!] Strict-Transport-Security EKSIK. Tarayiciyi hep HTTPS kullanmaya zorlar (HSTS).
-[!] Content-Security-Policy EKSIK. XSS saldirilarini ciddi azaltir.
-[!] X-Frame-Options EKSIK. Clickjacking'i engeller.
-[+] X-Content-Type-Options var.
-[+] Referrer-Policy var.
+[!] NOT: C  |  Puan: 66/100
+[!] HSTS var ama iyilestirilmeli: includeSubDomains yok.
+[!] CSP ZAYIF: yalnizca frame-ancestors var; default-src/script-src yok, XSS'e karsi korumuyor.
+[+] X-Frame-Options: SAMEORIGIN (clickjacking korumasi).
+[+] X-Content-Type-Options: nosniff.
+[+] Referrer-Policy: strict-origin-when-cross-origin.
+[!] Permissions-Policy EKSIK. Kamera/mikrofon/konum gibi ozellikleri kisitlar.
 
 ## Hassas Dosyalar
 [i] /robots.txt erisilebilir (normaldir).
@@ -153,6 +155,7 @@ const FIX = [
   [/Content-Security-Policy|CSP/i, 'CSP başlığı ekle. Önce <code>-Report-Only</code> ile test et, sonra zorlayıcı yap.'],
   [/X-Frame-Options/i, 'Başlık ekle: <code>X-Frame-Options: SAMEORIGIN</code> (clickjacking koruması).'],
   [/X-Content-Type-Options/i, 'Başlık ekle: <code>X-Content-Type-Options: nosniff</code>'],
+  [/Permissions-Policy/i, 'Başlık ekle: <code>Permissions-Policy: geolocation=(), camera=(), microphone=()</code>'],
   [/Referrer-Policy/i, 'Başlık ekle: <code>Referrer-Policy: strict-origin-when-cross-origin</code>'],
   [/X-Powered-By/i, 'Sürüm bilgisini gizle: <code>Header always unset X-Powered-By</code> veya PHP <code>expose_php = Off</code>.'],
   [/Server basligi/i, 'Sunucu başlığını kıs; sürüm sızdırma kapatılmalı.'],
@@ -164,7 +167,7 @@ function fixFor(msg){ for(const [re,html] of FIX){ if(re.test(msg)) return html;
 
 function parse(text){
   const lines=text.split(/\r?\n/);
-  let site='',tarih='',section='Genel';
+  let site='',tarih='',section='Genel',grade=null,score=null;
   const sections={};const order=[];
   for(const raw of lines){
     const line=raw.trim(); if(!line) continue; let m;
@@ -172,13 +175,15 @@ function parse(text){
     if(m=line.match(/^Tarih:\s*(.+)/i)){tarih=m[1];continue;}
     if(m=line.match(/^##\s*(.+)/)){section=m[1];if(!sections[section]){sections[section]=[];order.push(section);}continue;}
     if(m=line.match(/^\[([+!Xi])\]\s*(.+)/)){
+      const g=m[2].match(/^NOT:\s*([A-F+]+)\s*\|\s*Puan:\s*(\d+)/i);
+      if(g){ grade=g[1]; score=+g[2]; continue; }   // scanner'in verdigi notu al, satir olarak gosterme
       const map={'+':'iyi','!':'uyari','X':'tehlike','i':'bilgi'};
       const sev=map[m[1]]||'bilgi';
       if(!sections[section]){sections[section]=[];order.push(section);}
       sections[section].push({sev,msg:m[2]});
     }
   }
-  return {site,tarih,sections,order};
+  return {site,tarih,sections,order,grade,score};
 }
 
 let activeFilter='all';let current=null;
@@ -191,24 +196,35 @@ function render(){
 }
 
 function draw(){
-  const {site,tarih,sections,order}=current;
+  const {site,tarih,sections,order,grade,score}=current;
   const out=document.getElementById('out');
   const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   let c={tehlike:0,uyari:0,iyi:0,bilgi:0};
   order.forEach(s=>sections[s].forEach(f=>c[f.sev]++));
-  const kotu=c.tehlike*3+c.uyari;
+
+  // Not: scanner bir harf notu verdiyse ONU kullan; vermediyse bulgulara göre tahmin et.
   let g,gcls,gnot;
-  if(c.tehlike>0){g='D';gcls='red';gnot='Hemen kapatılması gereken açık dosya(lar) var.';}
-  else if(kotu>=4){g='C';gcls='yellow';gnot='Birkaç eksik başlık var, düzeltmesi kolay.';}
-  else if(kotu>0){g='B';gcls='blue';gnot='Küçük eksikler kaldı.';}
-  else{g='A';gcls='green';gnot='Temel kontrollerde ciddi sorun görünmüyor.';}
+  if(grade){
+    g=grade;
+    gcls = (g==='A+'||g==='A')?'green' : (g==='B')?'blue' : (g==='C'||g==='D')?'yellow' : 'red';
+    gnot = (score!=null?`Puan: ${score}/100. `:'') +
+           ({'A+':'Mükemmel.','A':'Çok iyi, küçük iyileştirmeler kaldı.','B':'İyi; birkaç başlık eklenmeli.',
+             'C':'Orta; eksik/zayıf başlıklar var, düzeltmesi kolay.','D':'Zayıf; önemli başlıklar eksik.',
+             'E':'Kötü; ciddi eksikler.','F':'Çok kötü; temel korumalar yok.'}[g]||'');
+  } else {
+    const kotu=c.tehlike*3+c.uyari;
+    if(c.tehlike>0){g='D';gcls='red';gnot='Hemen kapatılması gereken açık dosya(lar) var.';}
+    else if(kotu>=4){g='C';gcls='yellow';gnot='Birkaç eksik başlık var, düzeltmesi kolay.';}
+    else if(kotu>0){g='B';gcls='blue';gnot='Küçük eksikler kaldı.';}
+    else{g='A';gcls='green';gnot='Temel kontrollerde ciddi sorun görünmüyor.';}
+  }
   const gcolor={red:'var(--red-bg)',yellow:'var(--yellow-bg)',blue:'var(--blue-bg)',green:'var(--green-bg)'}[gcls];
   const gink={red:'var(--red)',yellow:'var(--yellow)',blue:'var(--blue)',green:'var(--green)'}[gcls];
 
   let html='';
   html+=`<div class="meta"><span>🌐 <b>${esc(site||'—')}</b></span><span>🗓️ ${esc(tarih||'—')}</span></div>`;
-  html+=`<div class="grade"><div class="big" style="background:${gcolor};color:${gink}">${g}</div>
-    <div class="txt"><b>Genel durum: ${g}</b>${esc(gnot)}</div></div>`;
+  html+=`<div class="grade"><div class="big" style="background:${gcolor};color:${gink}">${esc(g)}</div>
+    <div class="txt"><b>Genel durum: ${esc(g)}</b>${esc(gnot)}</div></div>`;
   html+=`<div class="scores">
     <div class="score red"><div class="n">${c.tehlike}</div><div class="l">Tehlike (hemen)</div></div>
     <div class="score yellow"><div class="n">${c.uyari}</div><div class="l">Uyarı (eksik)</div></div>
