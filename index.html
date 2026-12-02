@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AFM Güvenlik Test Paneli</title>
+<meta name="description" content="Scanner raporunu okunur hale getiren güvenlik paneli — eksikleri ve düzeltmeleri gösterir.">
+<style>
+  :root{
+    --bg:#0e1420; --panel:#161f30; --panel2:#1d2840; --line:#2a3650;
+    --ink:#e8edf6; --muted:#8a97b0; --accent:#4fd1c5;
+    --red:#ff5d6c; --red-bg:#2a1620; --yellow:#ffc24b; --yellow-bg:#2a2414;
+    --green:#4ade80; --green-bg:#13241b; --blue:#5aa9ff; --blue-bg:#14223a;
+    --font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    --mono:"SF Mono",ui-monospace,"Cascadia Code",Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);
+    line-height:1.5;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1040px;margin:0 auto;padding:28px 20px 80px}
+
+  header{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .logo{width:46px;height:46px;border-radius:11px;flex:none;
+    background:linear-gradient(135deg,var(--accent),#2c8a82);
+    display:grid;place-items:center;font-weight:900;font-size:17px;color:#06221f;letter-spacing:-.03em}
+  h1{font-size:22px;margin:0;letter-spacing:-.02em}
+  .sub{color:var(--muted);font-size:14px;margin:2px 0 0}
+
+  .bar{margin:22px 0;padding:16px;background:var(--panel);border:1px solid var(--line);
+    border-radius:14px}
+  .bar label{font-size:13px;color:var(--muted);display:block;margin-bottom:8px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start}
+  textarea{flex:1;min-width:260px;min-height:92px;resize:vertical;
+    background:var(--bg);color:var(--ink);border:1px solid var(--line);
+    border-radius:10px;padding:10px 12px;font-family:var(--mono);font-size:12.5px}
+  textarea:focus,input:focus{outline:2px solid var(--accent);outline-offset:1px}
+  button{background:var(--accent);color:#06221f;border:0;border-radius:10px;
+    padding:11px 18px;font-weight:700;font-size:14px;cursor:pointer;
+    transition:transform .08s ease,filter .15s ease;white-space:nowrap}
+  button:hover{filter:brightness(1.07)} button:active{transform:translateY(1px)}
+  button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);font-weight:600}
+  button.ghost:hover{color:var(--ink);border-color:var(--accent)}
+
+  .meta{display:flex;gap:18px;flex-wrap:wrap;color:var(--muted);font-size:13px;margin:4px 2px 18px}
+  .meta b{color:var(--ink);font-weight:600}
+
+  .scores{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-bottom:8px}
+  .score{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .score .n{font-size:30px;font-weight:800;line-height:1}
+  .score .l{font-size:12.5px;color:var(--muted);margin-top:6px}
+  .score.red .n{color:var(--red)} .score.yellow .n{color:var(--yellow)}
+  .score.green .n{color:var(--green)} .score.blue .n{color:var(--blue)}
+
+  .grade{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:16px;display:flex;align-items:center;gap:16px;margin:16px 0 26px}
+  .grade .big{width:70px;height:70px;border-radius:14px;flex:none;display:grid;
+    place-items:center;font-size:38px;font-weight:900}
+  .grade .txt{font-size:14px;color:var(--muted)}
+  .grade .txt b{color:var(--ink);font-size:16px;display:block;margin-bottom:2px}
+
+  .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+  .chip{padding:6px 13px;border-radius:999px;border:1px solid var(--line);
+    background:transparent;color:var(--muted);font-size:13px;cursor:pointer;font-weight:600}
+  .chip.on{background:var(--panel2);color:var(--ink);border-color:var(--accent)}
+
+  .section{margin-bottom:22px}
+  .section h2{font-size:14px;text-transform:uppercase;letter-spacing:.08em;
+    color:var(--muted);margin:0 0 10px;font-weight:700}
+
+  .finding{display:flex;gap:12px;padding:13px 15px;border-radius:12px;
+    border:1px solid var(--line);background:var(--panel);margin-bottom:8px;align-items:flex-start}
+  .finding .dot{width:10px;height:10px;border-radius:50%;margin-top:7px;flex:none}
+  .finding .body{flex:1;min-width:0}
+  .finding .msg{font-size:14.5px}
+  .finding .fix{font-size:13px;color:var(--muted);margin-top:6px;
+    padding-top:8px;border-top:1px dashed var(--line)}
+  .finding .fix b{color:var(--accent)}
+  .finding code{font-family:var(--mono);font-size:12px;background:var(--bg);
+    padding:1px 6px;border-radius:5px;color:var(--ink)}
+  .tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px;flex:none;align-self:flex-start}
+
+  .t-tehlike .dot{background:var(--red)} .t-tehlike .tag{background:var(--red-bg);color:var(--red)}
+  .t-uyari .dot{background:var(--yellow)} .t-uyari .tag{background:var(--yellow-bg);color:var(--yellow)}
+  .t-iyi .dot{background:var(--green)} .t-iyi .tag{background:var(--green-bg);color:var(--green)}
+  .t-bilgi .dot{background:var(--blue)} .t-bilgi .tag{background:var(--blue-bg);color:var(--blue)}
+
+  .empty{color:var(--muted);text-align:center;padding:50px 20px;font-size:15px}
+  .hint{font-size:12.5px;color:var(--muted);margin-top:10px;line-height:1.55}
+  .hint code{font-family:var(--mono);background:var(--panel2);padding:2px 7px;border-radius:5px;color:var(--ink)}
+  footer{margin-top:40px;color:var(--muted);font-size:12.5px;text-align:center;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">AFM</div>
+    <div>
+      <h1>AFM Güvenlik Test Paneli</h1>
+      <p class="sub">Scanner raporunu oku → eksikleri ve düzeltmeleri gör</p>
+    </div>
+  </header>
+
+  <div class="bar">
+    <label for="inp">Rapor metni (<code style="font-family:var(--mono)">rapor.txt</code> içeriğini buraya yapıştır)</label>
+    <div class="row">
+      <textarea id="inp" spellcheck="false" placeholder="Site: https://...&#10;Tarih: ...&#10;&#10;## Guvenlik Basliklari&#10;[!] ..."></textarea>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <button onclick="render()">Analiz et</button>
+        <button class="ghost" onclick="loadDemo()">Örnek rapor</button>
+      </div>
+    </div>
+    <p class="hint">Yeni tarama için terminalde çalıştır:
+      <code>python tarayici.py https://siten.com</code> → oluşan <code>rapor.txt</code>'i aç, içeriğini kopyalayıp buraya yapıştır.
+      Panel kendisi site taramaz; sadece raporu görselleştirir.</p>
+  </div>
+
+  <div id="out"></div>
+
+  <footer>
+    AFM Güvenlik Test Paneli · Yalnızca scanner çıktısını görselleştirir, kendisi site taramaz.<br>
+    Sadece kendine ait ya da yazılı iznin olan sitelerde kullan.
+  </footer>
+</div>
+
+<script>
+// Herkese açık sürüm — gerçek site verisi YOK, yalnızca zararsız örnek.
+const ORNEK_RAPOR = `Site: https://ornek-site.test/
+Tarih: 2026-01-01 12:00
+
+## HTTPS/TLS
+[+] HTTPS calisiyor, TLS surumu: TLSv1.3
+[i] Sertifika bitis tarihi: Jan 01 2027 GMT
+
+## Guvenlik Basliklari
+[i] HTTP durum kodu: 200
+[!] Strict-Transport-Security EKSIK. Tarayiciyi hep HTTPS kullanmaya zorlar (HSTS).
+[!] Content-Security-Policy EKSIK. XSS saldirilarini ciddi azaltir.
+[!] X-Frame-Options EKSIK. Clickjacking'i engeller.
+[+] X-Content-Type-Options var.
+[+] Referrer-Policy var.
+
+## Hassas Dosyalar
+[i] /robots.txt erisilebilir (normaldir).
+[+] Yaygin hassas dosyalarin hicbiri acikta degil.
+
+## Nuclei Derin Tarama
+[i] Nuclei kurulu degil, bu bolum atlandi.`;
+
+const FIX = [
+  [/\.DS_Store/i, 'Sunucuda sil: <code>find . -name ".DS_Store" -delete</code> ve <code>.gitignore</code>\'a ekle.'],
+  [/\.htaccess|\.git|\.env|\.bak|backup/i, 'Dışarıdan erişimi engelle. Apache: <code>&lt;FilesMatch "^\\."&gt;Require all denied&lt;/FilesMatch&gt;</code>'],
+  [/Strict-Transport-Security|HSTS/i, 'Başlık ekle: <code>Strict-Transport-Security: max-age=31536000; includeSubDomains</code>'],
+  [/Content-Security-Policy|CSP/i, 'CSP başlığı ekle. Önce <code>-Report-Only</code> ile test et, sonra zorlayıcı yap.'],
+  [/X-Frame-Options/i, 'Başlık ekle: <code>X-Frame-Options: SAMEORIGIN</code> (clickjacking koruması).'],
+  [/X-Content-Type-Options/i, 'Başlık ekle: <code>X-Content-Type-Options: nosniff</code>'],
+  [/Referrer-Policy/i, 'Başlık ekle: <code>Referrer-Policy: strict-origin-when-cross-origin</code>'],
+  [/X-Powered-By/i, 'Sürüm bilgisini gizle: <code>Header always unset X-Powered-By</code> veya PHP <code>expose_php = Off</code>.'],
+  [/Server basligi/i, 'Sunucu başlığını kıs; sürüm sızdırma kapatılmalı.'],
+  [/XSRF-TOKEN/i, '⚠️ Laravel\'de XSRF-TOKEN\'ı JavaScript okur; HttpOnly olmaması kasıtlıdır — sorun değil.'],
+  [/laravel_session/i, '⚠️ <code>config/session.php</code> → <code>http_only =&gt; true</code> olduğundan emin ol.'],
+  [/TLS|HTTPS calisiyor/i, 'İyi durumda. TLS 1.2 altı sürümler kapalı olmalı.'],
+];
+function fixFor(msg){ for(const [re,html] of FIX){ if(re.test(msg)) return html; } return null; }
+
+function parse(text){
+  const lines=text.split(/\r?\n/);
+  let site='',tarih='',section='Genel';
+  const sections={};const order=[];
+  for(const raw of lines){
+    const line=raw.trim(); if(!line) continue; let m;
+    if(m=line.match(/^Site:\s*(.+)/i)){site=m[1];continue;}
+    if(m=line.match(/^Tarih:\s*(.+)/i)){tarih=m[1];continue;}
+    if(m=line.match(/^##\s*(.+)/)){section=m[1];if(!sections[section]){sections[section]=[];order.push(section);}continue;}
+    if(m=line.match(/^\[([+!Xi])\]\s*(.+)/)){
+      const map={'+':'iyi','!':'uyari','X':'tehlike','i':'bilgi'};
+      const sev=map[m[1]]||'bilgi';
+      if(!sections[section]){sections[section]=[];order.push(section);}
+      sections[section].push({sev,msg:m[2]});
+    }
+  }
+  return {site,tarih,sections,order};
+}
+
+let activeFilter='all';let current=null;
+
+function render(){
+  const text=document.getElementById('inp').value.trim();
+  const out=document.getElementById('out');
+  if(!text){out.innerHTML='<div class="empty">Yukarıya bir rapor yapıştır, sonra "Analiz et"e bas.</div>';return;}
+  current=parse(text);draw();
+}
+
+function draw(){
+  const {site,tarih,sections,order}=current;
+  const out=document.getElementById('out');
+  const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  let c={tehlike:0,uyari:0,iyi:0,bilgi:0};
+  order.forEach(s=>sections[s].forEach(f=>c[f.sev]++));
+  const kotu=c.tehlike*3+c.uyari;
+  let g,gcls,gnot;
+  if(c.tehlike>0){g='D';gcls='red';gnot='Hemen kapatılması gereken açık dosya(lar) var.';}
+  else if(kotu>=4){g='C';gcls='yellow';gnot='Birkaç eksik başlık var, düzeltmesi kolay.';}
+  else if(kotu>0){g='B';gcls='blue';gnot='Küçük eksikler kaldı.';}
+  else{g='A';gcls='green';gnot='Temel kontrollerde ciddi sorun görünmüyor.';}
+  const gcolor={red:'var(--red-bg)',yellow:'var(--yellow-bg)',blue:'var(--blue-bg)',green:'var(--green-bg)'}[gcls];
+  const gink={red:'var(--red)',yellow:'var(--yellow)',blue:'var(--blue)',green:'var(--green)'}[gcls];
+
+  let html='';
+  html+=`<div class="meta"><span>🌐 <b>${esc(site||'—')}</b></span><span>🗓️ ${esc(tarih||'—')}</span></div>`;
+  html+=`<div class="grade"><div class="big" style="background:${gcolor};color:${gink}">${g}</div>
+    <div class="txt"><b>Genel durum: ${g}</b>${esc(gnot)}</div></div>`;
+  html+=`<div class="scores">
+    <div class="score red"><div class="n">${c.tehlike}</div><div class="l">Tehlike (hemen)</div></div>
+    <div class="score yellow"><div class="n">${c.uyari}</div><div class="l">Uyarı (eksik)</div></div>
+    <div class="score green"><div class="n">${c.iyi}</div><div class="l">İyi</div></div>
+    <div class="score blue"><div class="n">${c.bilgi}</div><div class="l">Bilgi</div></div>
+  </div>`;
+
+  const labels={all:'Hepsi',tehlike:'Tehlike',uyari:'Uyarı',iyi:'İyi',bilgi:'Bilgi'};
+  html+='<div class="filters">';
+  for(const k of ['all','tehlike','uyari','iyi','bilgi'])
+    html+=`<button class="chip ${activeFilter===k?'on':''}" onclick="setFilter('${k}')">${labels[k]}</button>`;
+  html+='</div>';
+
+  for(const s of order){
+    const items=sections[s].filter(f=>activeFilter==='all'||f.sev===activeFilter);
+    if(!items.length) continue;
+    html+=`<div class="section"><h2>${esc(s)}</h2>`;
+    for(const f of items){
+      const tagtxt={tehlike:'TEHLİKE',uyari:'EKSİK',iyi:'İYİ',bilgi:'BİLGİ'}[f.sev];
+      const fix=(f.sev==='tehlike'||f.sev==='uyari')?fixFor(f.msg):null;
+      html+=`<div class="finding t-${f.sev}"><div class="dot"></div>
+        <div class="body"><div class="msg">${esc(f.msg)}</div>
+        ${fix?`<div class="fix"><b>Çözüm:</b> ${fix}</div>`:''}</div>
+        <span class="tag">${tagtxt}</span></div>`;
+    }
+    html+='</div>';
+  }
+  out.innerHTML=html;
+}
+
+function setFilter(k){activeFilter=k;draw();}
+function loadDemo(){document.getElementById('inp').value=ORNEK_RAPOR;render();}
+
+loadDemo();
+</script>
+</body>
+</html>
